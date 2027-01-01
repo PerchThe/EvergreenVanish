@@ -21,9 +21,7 @@ import org.incendo.cloud.exception.InvalidCommandSenderException;
 import org.incendo.cloud.exception.InvalidSyntaxException;
 import org.incendo.cloud.exception.NoPermissionException;
 import org.incendo.cloud.execution.ExecutionCoordinator;
-import org.incendo.cloud.paper.PaperCommandManager;
-import org.incendo.cloud.paper.util.sender.PaperSimpleSenderMapper;
-import org.incendo.cloud.paper.util.sender.Source;
+import org.incendo.cloud.paper.LegacyPaperCommandManager;
 import org.incendo.cloud.suggestion.Suggestion;
 import org.incendo.cloud.suggestion.SuggestionProvider;
 import org.jetbrains.annotations.NotNull;
@@ -38,11 +36,10 @@ public final class VanishCommands {
     private VanishCommands() {
     }
 
-    @SuppressWarnings("UnstableApiUsage")
     public static void register(@NotNull VanishPlugin plugin) {
-        PaperCommandManager<Source> manager = PaperCommandManager.builder(PaperSimpleSenderMapper.simpleSenderMapper())
-                .executionCoordinator(ExecutionCoordinator.simpleCoordinator())
-                .buildOnEnable(plugin);
+        LegacyPaperCommandManager<CommandSender> manager = LegacyPaperCommandManager.createNative(
+                plugin, ExecutionCoordinator.simpleCoordinator());
+        manager.registerAsynchronousCompletions();
         registerExceptionHandlers(manager, plugin);
 
         Server server = plugin.getServer();
@@ -50,8 +47,8 @@ public final class VanishCommands {
                 name -> Optional.ofNullable(server.getPlayerExact(name)).map(player -> new Target.Online(player.getUniqueId(), player.getName())),
                 id -> Optional.ofNullable(server.getPlayer(id)).map(player -> new Target.Online(player.getUniqueId(), player.getName())),
                 plugin.playerNames()::get);
-        SuggestionProvider<Source> players = playerSuggestions(plugin);
-        Command.Builder<Source> root = manager.commandBuilder(ROOT, ROOT_ALIAS, "pv");
+        SuggestionProvider<CommandSender> players = playerSuggestions(plugin);
+        Command.Builder<CommandSender> root = manager.commandBuilder(ROOT, ROOT_ALIAS, "pv");
 
         new ToggleCommand(plugin, targets).register(manager, root, players);
         new ListCommand(plugin).register(manager, root, manager.commandBuilder(LIST_SHORTCUT));
@@ -61,27 +58,28 @@ public final class VanishCommands {
         new SetLevelCommand(plugin).register(manager, root);
     }
 
-    private static void registerExceptionHandlers(@NotNull PaperCommandManager<Source> manager, @NotNull VanishPlugin plugin) {
+    private static void registerExceptionHandlers(@NotNull LegacyPaperCommandManager<CommandSender> manager,
+                                                  @NotNull VanishPlugin plugin) {
         MessageContainer messages = plugin.messages();
         manager.exceptionController()
                 .registerHandler(InvalidSyntaxException.class,
-                        context -> reply(context.context().sender().source(), messages, MessageKeys.COMMON_INVALID_USAGE))
+                        context -> reply(context.context().sender(), messages, MessageKeys.COMMON_INVALID_USAGE))
                 .registerHandler(ArgumentParseException.class,
-                        context -> reply(context.context().sender().source(), messages, MessageKeys.COMMON_INVALID_USAGE))
+                        context -> reply(context.context().sender(), messages, MessageKeys.COMMON_INVALID_USAGE))
                 .registerHandler(NoPermissionException.class,
-                        context -> reply(context.context().sender().source(), messages, MessageKeys.COMMON_NO_PERMISSION))
+                        context -> reply(context.context().sender(), messages, MessageKeys.COMMON_NO_PERMISSION))
                 .registerHandler(InvalidCommandSenderException.class,
-                        context -> reply(context.context().sender().source(), messages, MessageKeys.COMMON_PLAYERS_ONLY))
+                        context -> reply(context.context().sender(), messages, MessageKeys.COMMON_PLAYERS_ONLY))
                 .registerHandler(CommandExecutionException.class, context -> {
                     plugin.getLogger().log(Level.SEVERE, "A Vanish command failed.", context.exception().getCause());
-                    reply(context.context().sender().source(), messages, MessageKeys.COMMON_INTERNAL_ERROR);
+                    reply(context.context().sender(), messages, MessageKeys.COMMON_INTERNAL_ERROR);
                 });
     }
 
     /** Online players the sender can see, plus offline vanished players for senders who may toggle others. */
-    private static @NotNull SuggestionProvider<Source> playerSuggestions(@NotNull VanishPlugin plugin) {
+    private static @NotNull SuggestionProvider<CommandSender> playerSuggestions(@NotNull VanishPlugin plugin) {
         return (context, input) -> {
-            CommandSender sender = context.sender().source();
+            CommandSender sender = context.sender();
             List<OnlineName> online = new ArrayList<>();
             Set<UUID> onlineIds = new HashSet<>();
             for (Player player : plugin.getServer().getOnlinePlayers()) {

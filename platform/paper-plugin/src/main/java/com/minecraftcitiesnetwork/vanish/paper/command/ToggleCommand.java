@@ -16,9 +16,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.Command;
-import org.incendo.cloud.paper.PaperCommandManager;
-import org.incendo.cloud.paper.util.sender.PlayerSource;
-import org.incendo.cloud.paper.util.sender.Source;
+import org.incendo.cloud.paper.LegacyPaperCommandManager;
 import org.incendo.cloud.parser.standard.StringParser;
 import org.incendo.cloud.permission.PredicatePermission;
 import org.incendo.cloud.suggestion.SuggestionProvider;
@@ -31,16 +29,15 @@ public record ToggleCommand(@NotNull VanishPlugin plugin, @NotNull TargetResolve
     private static final String PLAYER = "player";
     private static final String SILENT = "silent";
 
-    @SuppressWarnings("UnstableApiUsage")
-    public void register(@NotNull PaperCommandManager<Source> manager, Command.@NotNull Builder<Source> root,
-                         @NotNull SuggestionProvider<Source> players) {
-        PredicatePermission<Source> mayVanish = PredicatePermission.of(source -> mayVanish(source.source()));
+    public void register(@NotNull LegacyPaperCommandManager<CommandSender> manager, Command.@NotNull Builder<CommandSender> root,
+                         @NotNull SuggestionProvider<CommandSender> players) {
+        PredicatePermission<CommandSender> mayVanish = PredicatePermission.of(this::mayVanish);
         manager.command(root.permission(mayVanish)
-                .senderType(PlayerSource.class)
-                .handler(context -> toggleSelf(context.sender().source(), null, false)));
+                .senderType(Player.class)
+                .handler(context -> toggleSelf(context.sender(), null, false)));
         manager.command(root.required(PLAYER, StringParser.stringParser(), players)
                 .permission(Permissions.COMMAND_TOGGLE_OTHERS)
-                .handler(context -> toggleOther(context.sender().source(), context.get(PLAYER), null, false)));
+                .handler(context -> toggleOther(context.sender(), context.get(PLAYER), null, false)));
         for (boolean vanishing : new boolean[] {true, false}) {
             manager.command(root.literal(vanishing ? "on" : "off")
                     .optional(PLAYER, StringParser.greedyFlagYieldingStringParser(), players)
@@ -48,7 +45,7 @@ public record ToggleCommand(@NotNull VanishPlugin plugin, @NotNull TargetResolve
                     .permission(mayVanish)
                     .handler(context -> {
                         boolean silent = context.flags().isPresent(SILENT);
-                        CommandSender sender = context.sender().source();
+                        CommandSender sender = context.sender();
                         // The flag-yielding parser reports an empty player when a flag follows straight on.
                         Optional<String> player = context.<String>optional(PLAYER).map(String::strip).filter(name -> !name.isEmpty());
                         if (player.isPresent()) {

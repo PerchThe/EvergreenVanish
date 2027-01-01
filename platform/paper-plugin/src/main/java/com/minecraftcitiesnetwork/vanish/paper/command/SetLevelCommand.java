@@ -8,11 +8,10 @@ import com.minecraftcitiesnetwork.vanish.paper.VanishPlugin;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessageKeys;
 import com.minecraftcitiesnetwork.vanish.paper.settings.LayerSettings;
 import java.util.UUID;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.Command;
-import org.incendo.cloud.paper.PaperCommandManager;
-import org.incendo.cloud.paper.util.sender.PlayerSource;
-import org.incendo.cloud.paper.util.sender.Source;
+import org.incendo.cloud.paper.LegacyPaperCommandManager;
 import org.incendo.cloud.parser.standard.IntegerParser;
 import org.jetbrains.annotations.NotNull;
 
@@ -21,11 +20,11 @@ public record SetLevelCommand(@NotNull VanishPlugin plugin) {
 
     private static final String LEVEL = "level";
 
-    public void register(@NotNull PaperCommandManager<Source> manager, Command.@NotNull Builder<Source> root) {
+    public void register(@NotNull LegacyPaperCommandManager<CommandSender> manager, Command.@NotNull Builder<CommandSender> root) {
         manager.command(root.literal("setlevel").required(LEVEL, IntegerParser.integerParser())
                 .permission(Permissions.COMMAND_SETLEVEL)
-                .senderType(PlayerSource.class)
-                .handler(context -> run(context.sender().source(), context.<Integer>get(LEVEL))));
+                .senderType(Player.class)
+                .handler(context -> run(context.sender(), context.<Integer>get(LEVEL))));
     }
 
     private void run(@NotNull Player player, int level) {

@@ -7,20 +7,19 @@ import com.minecraftcitiesnetwork.vanish.paper.message.MessageKeys;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.logging.Level;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.Command;
-import org.incendo.cloud.paper.PaperCommandManager;
-import org.incendo.cloud.paper.util.sender.PlayerSource;
-import org.incendo.cloud.paper.util.sender.Source;
+import org.incendo.cloud.paper.LegacyPaperCommandManager;
 import org.jetbrains.annotations.NotNull;
 
 /** {@code /vanish pickups}: whether the player picks up items while vanished. */
 public record PickupsCommand(@NotNull VanishPlugin plugin) {
 
-    public void register(@NotNull PaperCommandManager<Source> manager, Command.@NotNull Builder<Source> root) {
+    public void register(@NotNull LegacyPaperCommandManager<CommandSender> manager, Command.@NotNull Builder<CommandSender> root) {
         manager.command(root.literal("pickups").permission(Permissions.COMMAND_PICKUPS)
-                .senderType(PlayerSource.class)
-                .handler(context -> run(context.sender().source())));
+                .senderType(Player.class)
+                .handler(context -> run(context.sender())));
     }
 
     private void run(@NotNull Player player) {
