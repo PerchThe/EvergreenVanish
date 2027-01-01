@@ -36,9 +36,9 @@ public final class PlayerEffects {
     public void applyVanishEffects(@NotNull Player player) {
         VanishSettings current = this.settings.get();
         allowFlightOnVanish(player);
-        player.setCollidable(false);
         hideLocatorWaypoint(player);
         if (current.invisibility().disablePush()) {
+            player.setCollidable(false);
             addNoPushTeam(player);
         }
         applyGameMode(player, current.gameplay().gamemode().onVanish());
@@ -52,7 +52,9 @@ public final class PlayerEffects {
 
     /** At join; the team and game mode follow later, on the delays spec section 5 gives. */
     public void applyJoinEffects(@NotNull Player player) {
-        player.setCollidable(false);
+        if (this.settings.get().invisibility().disablePush()) {
+            player.setCollidable(false);
+        }
         hideLocatorWaypoint(player);
         allowFlightOnVanish(player);
         if (this.settings.get().invisibility().setSleepingIgnored()) {
@@ -69,7 +71,9 @@ public final class PlayerEffects {
     public void removeTransientEffects(@NotNull Player player) {
         removeNoPushTeam(player);
         showLocatorWaypoint(player);
-        player.setCollidable(true);
+        if (!player.isCollidable()) {
+            player.setCollidable(true);
+        }
         player.setSleepingIgnored(false);
     }
 
