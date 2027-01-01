@@ -51,7 +51,7 @@ public final class VanishCommands {
                 id -> Optional.ofNullable(server.getPlayer(id)).map(player -> new Target.Online(player.getUniqueId(), player.getName())),
                 plugin.playerNames()::get);
         SuggestionProvider<Source> players = playerSuggestions(plugin);
-        Command.Builder<Source> root = manager.commandBuilder(ROOT, ROOT_ALIAS);
+        Command.Builder<Source> root = manager.commandBuilder(ROOT, ROOT_ALIAS, "pv");
 
         new ToggleCommand(plugin, targets).register(manager, root, players);
         new ListCommand(plugin).register(manager, root, manager.commandBuilder(LIST_SHORTCUT));

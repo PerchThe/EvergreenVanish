@@ -8,7 +8,7 @@ plugins {
 
 // The distributable is vanish-paper-<version>.jar; the module directory name says nothing to an operator.
 base {
-    archivesName = "vanish-paper"
+    archivesName = "EvergreenVanish"
 }
 
 dependencies {

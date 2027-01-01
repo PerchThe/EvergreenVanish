@@ -1,9 +1,9 @@
-name: Vanish
+name: EvergreenVanish
 version: "${version}"
 main: com.minecraftcitiesnetwork.vanish.paper.VanishPlugin
 api-version: "26.3"
-authors: [ Technofied ]
-description: Makes staff undetectable to ordinary players.
+authors: [ Evergreen, Technofied ]
+description: Evergreen vanish plugin — makes staff undetectable to ordinary players.
 dependencies:
   server:
     packetevents: { load: BEFORE, required: true, join-classpath: true }
