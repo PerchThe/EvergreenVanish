@@ -5,6 +5,10 @@ import com.minecraftcitiesnetwork.vanish.paper.settings.GameModeRule;
 import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
 import java.util.concurrent.atomic.AtomicReference;
 import org.bukkit.GameMode;
+import org.bukkit.NamespacedKey;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
@@ -18,6 +22,9 @@ public final class PlayerEffects {
     /** The no-push team, on whichever scoreboard the player is shown. */
     public static final String NO_PUSH_TEAM = "Vanished";
 
+    /** Transient attribute modifier that zeroes the 26.3+ Locator Bar transmit range while vanished. */
+    private static final NamespacedKey HIDE_WAYPOINT_KEY = new NamespacedKey("evergreenvanish", "hide_waypoint");
+
     private static final double MOB_TARGET_RADIUS = 64;
 
     private final AtomicReference<VanishSettings> settings;
@@ -30,6 +37,7 @@ public final class PlayerEffects {
         VanishSettings current = this.settings.get();
         allowFlightOnVanish(player);
         player.setCollidable(false);
+        hideLocatorWaypoint(player);
         if (current.invisibility().disablePush()) {
             addNoPushTeam(player);
         }
@@ -45,6 +53,7 @@ public final class PlayerEffects {
     /** At join; the team and game mode follow later, on the delays spec section 5 gives. */
     public void applyJoinEffects(@NotNull Player player) {
         player.setCollidable(false);
+        hideLocatorWaypoint(player);
         allowFlightOnVanish(player);
         if (this.settings.get().invisibility().setSleepingIgnored()) {
             player.setSleepingIgnored(true);
@@ -59,8 +68,25 @@ public final class PlayerEffects {
 
     public void removeTransientEffects(@NotNull Player player) {
         removeNoPushTeam(player);
+        showLocatorWaypoint(player);
         player.setCollidable(true);
         player.setSleepingIgnored(false);
+    }
+
+    private static void hideLocatorWaypoint(@NotNull Player player) {
+        AttributeInstance attr = player.getAttribute(Attribute.WAYPOINT_TRANSMIT_RANGE);
+        if (attr == null || attr.getModifier(HIDE_WAYPOINT_KEY) != null) {
+            return;
+        }
+        attr.addTransientModifier(new AttributeModifier(
+                HIDE_WAYPOINT_KEY, -1.0, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+    }
+
+    private static void showLocatorWaypoint(@NotNull Player player) {
+        AttributeInstance attr = player.getAttribute(Attribute.WAYPOINT_TRANSMIT_RANGE);
+        if (attr != null) {
+            attr.removeModifier(HIDE_WAYPOINT_KEY);
+        }
     }
 
     public void allowFlightOnVanish(@NotNull Player player) {

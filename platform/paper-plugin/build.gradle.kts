@@ -21,8 +21,11 @@ dependencies {
     implementation(libs.plugin.infrastructure)
     implementation(libs.mybatis)
     implementation(libs.cloud.paper)
-    // Paper provides SLF4J to plugins (and paper-api brings it to tests), so it is not shaded.
-    implementation(libs.sqlite.jdbc) {
+    // Paper provides SLF4J and sqlite-jdbc at runtime, so neither is shaded into the plugin jar.
+    compileOnly(libs.sqlite.jdbc) {
+        exclude(group = "org.slf4j")
+    }
+    testRuntimeOnly(libs.sqlite.jdbc) {
         exclude(group = "org.slf4j")
     }
     // compileOnly is not on the test runtime classpath; a test touching Adventure or Bukkit

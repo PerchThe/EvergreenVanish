@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.vanish.paper.feature;
 
+import com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent;
 import com.minecraftcitiesnetwork.vanish.api.event.PostPlayerShowEvent;
 import com.minecraftcitiesnetwork.vanish.core.permission.Permissions;
 import com.minecraftcitiesnetwork.vanish.core.protection.GracePeriod;
@@ -36,7 +37,9 @@ import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerPickupArrowEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.vehicle.VehicleEntityCollisionEvent;
 import org.jetbrains.annotations.NotNull;
 
 /** Spec section 7, "Protections". Every handler does nothing for a visible player. */
@@ -165,6 +168,27 @@ public final class ProtectionListener implements Listener {
         boolean ownInventoryLocked = this.settings.get().restrictions().preventOwnInventory()
                 && !player.hasPermission(Permissions.OWN_INVENTORY_BYPASS);
         if (!pickups || ownInventoryLocked) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPickupExperience(@NotNull PlayerPickupExperienceEvent event) {
+        if (isVanished(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPickupArrow(@NotNull PlayerPickupArrowEvent event) {
+        if (isVanished(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onVehicleCollision(@NotNull VehicleEntityCollisionEvent event) {
+        if (event.getEntity() instanceof Player player && isVanished(player)) {
             event.setCancelled(true);
         }
     }

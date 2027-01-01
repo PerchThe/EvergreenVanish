@@ -39,6 +39,7 @@ vanish:
   applied-silent: '<prefix> <gray>Silent: nobody else was told.'
   reminder: '<prefix> <yellow>You are still vanished.'
   action-bar: '<yellow>You are vanished'
+  boss-bar: '<dark_gray>» <#48ab76>VANISHED <dark_gray>«'
   # <mode>
   switched-gamemode: '<prefix> <gray>Switched to <white><mode></white>. Double-tap sneak to switch back.'
 

@@ -18,6 +18,7 @@ import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityChecker;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityPolicy;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityRegistry;
 import com.minecraftcitiesnetwork.vanish.paper.command.VanishCommands;
+import com.minecraftcitiesnetwork.vanish.paper.feature.BossBarManager;
 import com.minecraftcitiesnetwork.vanish.paper.feature.Features;
 import com.minecraftcitiesnetwork.vanish.paper.listener.ConnectionListener;
 import com.minecraftcitiesnetwork.vanish.paper.listener.JoinListener;
@@ -88,6 +89,7 @@ public final class VanishPlugin extends JavaPlugin {
     private @Nullable LevelPermissions levelPermissions;
     private @Nullable PacketListenerCommon packetListener;
     private @Nullable SilentChestListener silentChestListener;
+    private @Nullable BossBarManager bossBarManager;
     private @Nullable MessageTags messageTags;
     private @Nullable ModuleLifecycleManager<VanishPlugin> modules;
 
@@ -160,6 +162,10 @@ public final class VanishPlugin extends JavaPlugin {
         }
         VanishCommands.register(this);
         Features.register(this);
+        BossBarManager barManager = new BossBarManager(this.settings, this.vanishedPlayers, this.messages, tags, getServer());
+        this.bossBarManager = barManager;
+        getServer().getPluginManager().registerEvents(barManager, this);
+        barManager.refreshAll();
         this.packetListener = Packets.register(this);
         this.silentChestListener = SpyTools.register(this);
 
@@ -197,6 +203,9 @@ public final class VanishPlugin extends JavaPlugin {
             // Nobody may be left in spectator by a silent chest.
             this.silentChestListener.restoreAll();
         }
+        if (this.bossBarManager != null) {
+            this.bossBarManager.clearAll();
+        }
         if (this.vanishService != null) {
             this.vanishService.revealAllForShutdown();
         }
@@ -233,6 +242,9 @@ public final class VanishPlugin extends JavaPlugin {
                     session.itemPickups()));
         }
         Objects.requireNonNull(this.vanishService).recheckAll();
+        if (this.bossBarManager != null) {
+            this.bossBarManager.refreshAll();
+        }
     }
 
     private static @NotNull VisibilityPolicy policyOf(@NotNull LayerSettings layers) {

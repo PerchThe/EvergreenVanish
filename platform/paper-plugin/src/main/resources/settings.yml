@@ -73,6 +73,7 @@ gameplay:
 
 messages:
   display-action-bar: true
+  display-boss-bar: false
   remind-vanished-on-join: true
   hide-real-join-quit: true
   announce-real-join-quit-to-staff: true

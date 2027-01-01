@@ -29,6 +29,7 @@ public final class MessageKeys {
     public static final String VANISH_APPLIED_SILENT = "vanish.applied-silent";
     public static final String VANISH_REMINDER = "vanish.reminder";
     public static final String VANISH_ACTION_BAR = "vanish.action-bar";
+    public static final String VANISH_BOSS_BAR = "vanish.boss-bar";
     public static final String VANISH_SWITCHED_GAMEMODE = "vanish.switched-gamemode";
 
     public static final String BROADCAST_VANISH = "broadcast.vanish";

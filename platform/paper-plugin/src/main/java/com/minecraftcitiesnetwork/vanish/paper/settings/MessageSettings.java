@@ -8,6 +8,7 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 @ConfigSerializable
 public record MessageSettings(
         @Setting("display-action-bar") boolean displayActionBar,
+        @Setting("display-boss-bar") boolean displayBossBar,
         @Setting("remind-vanished-on-join") boolean remindVanishedOnJoin,
         @Setting("hide-real-join-quit") boolean hideRealJoinQuit,
         @Setting("announce-real-join-quit-to-staff") boolean announceRealJoinQuitToStaff,
