@@ -27,16 +27,18 @@ import com.minecraftcitiesnetwork.vanish.paper.listener.WorldChangeListener;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessageTags;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessagesLoader;
 import com.minecraftcitiesnetwork.vanish.paper.names.PlayerNames;
-import com.minecraftcitiesnetwork.vanish.paper.packet.Packets;
 import com.minecraftcitiesnetwork.vanish.paper.names.ServerCachePlayerNames;
+import com.minecraftcitiesnetwork.vanish.paper.packet.MarkingListener;
+import com.minecraftcitiesnetwork.vanish.paper.packet.Packets;
 import com.minecraftcitiesnetwork.vanish.paper.permission.LevelPermissions;
 import com.minecraftcitiesnetwork.vanish.paper.reload.ReloadService;
 import com.minecraftcitiesnetwork.vanish.paper.settings.LayerSettings;
+import com.minecraftcitiesnetwork.vanish.paper.settings.SettingsLoader;
+import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
+import com.minecraftcitiesnetwork.vanish.paper.spy.DoubleShiftListener;
 import com.minecraftcitiesnetwork.vanish.paper.spy.SilentChestController;
 import com.minecraftcitiesnetwork.vanish.paper.spy.SilentChestListener;
 import com.minecraftcitiesnetwork.vanish.paper.spy.SpyTools;
-import com.minecraftcitiesnetwork.vanish.paper.settings.SettingsLoader;
-import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
 import com.minecraftcitiesnetwork.vanish.paper.storage.VanishStateRepository;
 import com.minecraftcitiesnetwork.vanish.paper.storage.VanishStateStore;
 import com.minecraftcitiesnetwork.vanish.paper.storage.sqlite.SqliteDatabase;
@@ -88,7 +90,9 @@ public final class VanishPlugin extends JavaPlugin {
     private @Nullable ReloadService reloadService;
     private @Nullable LevelPermissions levelPermissions;
     private @Nullable PacketListenerCommon packetListener;
+    private @Nullable MarkingListener markingListener;
     private @Nullable SilentChestListener silentChestListener;
+    private @Nullable DoubleShiftListener doubleShiftListener;
     private @Nullable BossBarManager bossBarManager;
     private @Nullable MessageTags messageTags;
     private @Nullable ModuleLifecycleManager<VanishPlugin> modules;
@@ -166,8 +170,12 @@ public final class VanishPlugin extends JavaPlugin {
         this.bossBarManager = barManager;
         getServer().getPluginManager().registerEvents(barManager, this);
         barManager.refreshAll();
-        this.packetListener = Packets.register(this);
-        this.silentChestListener = SpyTools.register(this);
+        Packets.Handles packetHandles = Packets.register(this);
+        this.packetListener = packetHandles.listener();
+        this.markingListener = packetHandles.marking();
+        SpyTools.Handles spyHandles = SpyTools.register(this);
+        this.silentChestListener = spyHandles.silentChests();
+        this.doubleShiftListener = spyHandles.doubleShift();
 
         getServer().getServicesManager().register(VanishApi.class, new VanishApiService(this.vanishedPlayers,
                 this.checker, this.sessions, service, id -> getServer().getPlayer(id) != null, this.playerNames::get,
@@ -190,27 +198,48 @@ public final class VanishPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        // First: modules undo their hooks while everything they hooked into still works.
+        // Every teardown step is isolated so one error can never leave behind a bossbar, spectator mode, or packet filter.
         if (this.modules != null) {
-            this.modules.stop();
+            ModuleLifecycleManager<VanishPlugin> activeModules = this.modules;
             this.modules = null;
+            runQuietly("stopping modules", activeModules::stop);
         }
         if (this.packetListener != null) {
-            PacketEvents.getAPI().getEventManager().unregisterListener(this.packetListener);
+            PacketListenerCommon listener = this.packetListener;
+            this.packetListener = null;
+            runQuietly("unregistering packet listener",
+                    () -> PacketEvents.getAPI().getEventManager().unregisterListener(listener));
         }
-        getServer().getServicesManager().unregisterAll(this);
+        if (this.markingListener != null) {
+            MarkingListener marking = this.markingListener;
+            this.markingListener = null;
+            runQuietly("restoring spectator marks", marking::restoreAll);
+        }
+        runQuietly("unregistering services", () -> getServer().getServicesManager().unregisterAll(this));
         if (this.silentChestListener != null) {
-            // Nobody may be left in spectator by a silent chest.
-            this.silentChestListener.restoreAll();
+            SilentChestListener silentChests = this.silentChestListener;
+            this.silentChestListener = null;
+            runQuietly("restoring silent-chest spectators", silentChests::restoreAll);
+        }
+        if (this.doubleShiftListener != null) {
+            DoubleShiftListener doubleShift = this.doubleShiftListener;
+            this.doubleShiftListener = null;
+            runQuietly("restoring double-shift spectators", () -> doubleShift.restoreAll(getServer()));
         }
         if (this.bossBarManager != null) {
-            this.bossBarManager.clearAll();
+            BossBarManager barManager = this.bossBarManager;
+            this.bossBarManager = null;
+            runQuietly("clearing vanish boss bars", barManager::clearAll);
         }
         if (this.vanishService != null) {
-            this.vanishService.revealAllForShutdown();
+            VanishService service = this.vanishService;
+            this.vanishService = null;
+            runQuietly("revealing vanished players for shutdown", service::revealAllForShutdown);
         }
         if (this.levelPermissions != null) {
-            this.levelPermissions.removeAll();
+            LevelPermissions perms = this.levelPermissions;
+            this.levelPermissions = null;
+            runQuietly("removing level permissions", perms::removeAll);
         }
         ExecutorService executor = this.databaseExecutor;
         if (executor != null) {
@@ -228,7 +257,17 @@ public final class VanishPlugin extends JavaPlugin {
             }
         }
         if (this.database != null) {
-            this.database.close();
+            SqliteDatabase db = this.database;
+            this.database = null;
+            runQuietly("closing vanish database", db::close);
+        }
+    }
+
+    private void runQuietly(@NotNull String step, @NotNull Runnable action) {
+        try {
+            action.run();
+        } catch (Throwable ex) {
+            getLogger().log(Level.WARNING, "Error while " + step + ".", ex);
         }
     }
 

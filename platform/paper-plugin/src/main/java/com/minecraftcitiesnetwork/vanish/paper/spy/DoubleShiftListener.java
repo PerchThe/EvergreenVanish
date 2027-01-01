@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 import org.bukkit.GameMode;
+import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -98,6 +99,18 @@ public final class DoubleShiftListener implements Listener {
     public void onQuit(@NotNull PlayerQuitEvent event) {
         restore(event.getPlayer());
         this.lastRelease.remove(event.getPlayer().getUniqueId());
+    }
+
+    /** On disable: returns everyone who double-tapped into spectator back to their prior game mode. */
+    public void restoreAll(@NotNull Server server) {
+        for (Map.Entry<UUID, String> entry : this.remembered.entrySet()) {
+            Player player = server.getPlayer(entry.getKey());
+            if (player != null) {
+                player.setGameMode(GameMode.valueOf(entry.getValue()));
+            }
+        }
+        this.remembered.clear();
+        this.lastRelease.clear();
     }
 
     private void restore(@NotNull Player player) {

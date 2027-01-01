@@ -5,18 +5,20 @@ import com.minecraftcitiesnetwork.vanish.core.chat.ChatDecision;
 import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessageKeys;
 import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
-import io.papermc.paper.event.player.AsyncChatEvent;
 import java.util.concurrent.atomic.AtomicReference;
-import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.jetbrains.annotations.NotNull;
 
-/** The {@code require-chat-suffix} rule. Runs on a chat thread, so it reads only thread-safe state. */
+/**
+ * The {@code require-chat-suffix} rule. Listens on {@link AsyncPlayerChatEvent} at LOWEST so it
+ * intercepts before legacy-event chat plugins (e.g. EvergreenChat) broadcast the message.
+ */
+@SuppressWarnings("deprecation")
 public final class ChatListener implements Listener {
 
     private final AtomicReference<VanishSettings> settings;
@@ -30,17 +32,17 @@ public final class ChatListener implements Listener {
         this.messages = messages;
     }
 
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    public void onChat(@NotNull AsyncChatEvent event) {
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onChat(@NotNull AsyncPlayerChatEvent event) {
         Player player = event.getPlayer();
         if (!this.vanished.isVanished(player.getUniqueId())) {
             return;
         }
-        String plain = PlainTextComponentSerializer.plainText().serialize(event.message());
+        String plain = event.getMessage();
         switch (this.settings.get().invisibility().chatSuffixRule().decide(plain)) {
             case ChatDecision.Send send -> {
                 if (!send.message().equals(plain)) {
-                    event.message(Component.text(send.message()));
+                    event.setMessage(send.message());
                 }
             }
             case ChatDecision.Denied _ -> {

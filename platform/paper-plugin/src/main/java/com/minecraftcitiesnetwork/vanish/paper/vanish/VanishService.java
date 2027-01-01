@@ -180,6 +180,7 @@ public final class VanishService {
             }
         }
         for (UUID target : this.vanished.onlineVanished()) {
+            this.steps.setVanishedMetadata(target, false);
             this.steps.removeTransientEffects(target);
         }
         this.registry.clear();

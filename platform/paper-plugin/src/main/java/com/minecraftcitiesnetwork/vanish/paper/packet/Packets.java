@@ -14,15 +14,20 @@ public final class Packets {
     private Packets() {
     }
 
-    /** @return the PacketEvents listener, for {@code onDisable} to unregister */
-    public static @NotNull PacketListenerCommon register(@NotNull VanishPlugin plugin) {
+    /** Handles the plugin needs at disable time to unregister packets and clear spectator marks. */
+    public record Handles(@NotNull PacketListenerCommon listener, @NotNull MarkingListener marking) {
+    }
+
+    /** @return handles for {@code onDisable} cleanup */
+    public static @NotNull Handles register(@NotNull VanishPlugin plugin) {
         SuggestionPacketFilter suggestions = new SuggestionPacketFilter(plugin.registry(), plugin.settings());
         PositionListener positionListener = new PositionListener(plugin.positions(), plugin.vanishedPlayers(), suggestions);
         plugin.getServer().getPluginManager().registerEvents(positionListener, plugin);
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             positionListener.record(player);
         }
-        plugin.getServer().getPluginManager().registerEvents(new MarkingListener(plugin, plugin.settings(), plugin.checker()), plugin);
+        MarkingListener marking = new MarkingListener(plugin, plugin.settings(), plugin.checker(), plugin.vanishedPlayers());
+        plugin.getServer().getPluginManager().registerEvents(marking, plugin);
         PacketGate gate = new PacketGate(plugin.registry(), plugin.vanishedPlayers()::anyOnlineVanished, List.of(
                 new EntityPacketFilter(plugin.registry()),
                 new PlayerInfoFilter(plugin.registry()),
@@ -33,6 +38,8 @@ public final class Packets {
                 new ParticleFilter(plugin.registry(), plugin.positions()),
                 new SleepMessageFilter(plugin.registry(), plugin.positions(), plugin.settings())),
                 suggestions, plugin.getLogger());
-        return PacketEvents.getAPI().getEventManager().registerListener(gate, PacketListenerPriority.HIGH);
+        PacketListenerCommon listener = PacketEvents.getAPI().getEventManager()
+                .registerListener(gate, PacketListenerPriority.HIGH);
+        return new Handles(listener, marking);
     }
 }

@@ -6,6 +6,7 @@ import com.github.retrooper.packetevents.protocol.player.UserProfile;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoUpdate;
 import com.minecraftcitiesnetwork.vanish.api.event.PostPlayerHideEvent;
 import com.minecraftcitiesnetwork.vanish.api.event.PostPlayerShowEvent;
+import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityChecker;
 import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
 import java.util.UUID;
@@ -26,12 +27,21 @@ public final class MarkingListener implements Listener {
     private final Plugin plugin;
     private final AtomicReference<VanishSettings> settings;
     private final VisibilityChecker checker;
+    private final VanishedPlayers vanished;
 
     public MarkingListener(@NotNull Plugin plugin, @NotNull AtomicReference<VanishSettings> settings,
-                           @NotNull VisibilityChecker checker) {
+                           @NotNull VisibilityChecker checker, @NotNull VanishedPlayers vanished) {
         this.plugin = plugin;
         this.settings = settings;
         this.checker = checker;
+        this.vanished = vanished;
+    }
+
+    /** On disable (after packet filter removal): sends real game modes so nobody stays a floating head. */
+    public void restoreAll() {
+        for (UUID target : this.vanished.onlineVanished()) {
+            refresh(target);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

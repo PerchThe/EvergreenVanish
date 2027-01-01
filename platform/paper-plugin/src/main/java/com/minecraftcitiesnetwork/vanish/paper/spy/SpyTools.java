@@ -11,18 +11,23 @@ public final class SpyTools {
     private SpyTools() {
     }
 
-    /** @return the silent chest listener, which the plugin restores on disable and offers to modules */
-    public static @NotNull SilentChestListener register(@NotNull VanishPlugin plugin) {
+    /** Handles the plugin needs at disable time to restore players left in spectator mode. */
+    public record Handles(@NotNull SilentChestListener silentChests, @NotNull DoubleShiftListener doubleShift) {
+    }
+
+    /** @return handles for {@code onDisable} cleanup and module access */
+    public static @NotNull Handles register(@NotNull VanishPlugin plugin) {
         PluginManager plugins = plugin.getServer().getPluginManager();
         SilentChestListener silentChests = new SilentChestListener(plugin, plugin.settings(), plugin.vanishedPlayers(),
                 plugin.silentChestSessions());
+        DoubleShiftListener doubleShift = new DoubleShiftListener(plugin.settings(), plugin.vanishedPlayers(), silentChests,
+                plugin.messages(), plugin.getLogger(), Clock.systemUTC());
         plugins.registerEvents(silentChests, plugin);
-        plugins.registerEvents(new DoubleShiftListener(plugin.settings(), plugin.vanishedPlayers(), silentChests,
-                plugin.messages(), plugin.getLogger(), Clock.systemUTC()), plugin);
+        plugins.registerEvents(doubleShift, plugin);
         NightVisionFeature nightVision = new NightVisionFeature(plugin.settings(), plugin.vanishedPlayers(), plugin.getServer());
         plugins.registerEvents(nightVision, plugin);
         plugin.getServer().getScheduler().runTaskTimer(plugin, nightVision, NightVisionFeature.REFRESH_TICKS,
                 NightVisionFeature.REFRESH_TICKS);
-        return silentChests;
+        return new Handles(silentChests, doubleShift);
     }
 }
