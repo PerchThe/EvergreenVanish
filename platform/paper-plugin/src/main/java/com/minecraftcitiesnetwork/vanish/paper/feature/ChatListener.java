@@ -5,13 +5,16 @@ import com.minecraftcitiesnetwork.vanish.core.chat.ChatDecision;
 import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessageKeys;
 import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
+import java.lang.reflect.Method;
 import java.util.concurrent.atomic.AtomicReference;
 import net.kyori.adventure.text.event.ClickEvent;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -38,6 +41,10 @@ public final class ChatListener implements Listener {
         if (!this.vanished.isVanished(player.getUniqueId())) {
             return;
         }
+        // Allow vanished staff to chat freely in Staff channel without requiring the vanish suffix
+        if (isInStaffChannel(player)) {
+            return;
+        }
         String plain = event.getMessage();
         switch (this.settings.get().invisibility().chatSuffixRule().decide(plain)) {
             case ChatDecision.Send send -> {
@@ -57,5 +64,23 @@ public final class ChatListener implements Listener {
                         .clickEvent(ClickEvent.suggestCommand(plain + missing.suffix())));
             }
         }
+    }
+
+    private static boolean isInStaffChannel(@NotNull Player player) {
+        try {
+            Plugin chat = Bukkit.getPluginManager().getPlugin("EvergreenChat");
+            if (chat == null) chat = Bukkit.getPluginManager().getPlugin("PerchChat");
+            if (chat == null || !chat.isEnabled()) return false;
+            Method getChannelMgr = chat.getClass().getMethod("getChannelManager");
+            Object mgr = getChannelMgr.invoke(chat);
+            if (mgr == null) return false;
+            Method getChannel = mgr.getClass().getMethod("getChannel", Player.class);
+            Object ch = getChannel.invoke(mgr, player);
+            if (ch instanceof String name) {
+                return "staff".equalsIgnoreCase(name) || "admin".equalsIgnoreCase(name);
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 }
