@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.vanish.paper.feature;
 
+import com.destroystokyo.paper.event.player.PlayerElytraBoostEvent;
 import com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent;
 import com.minecraftcitiesnetwork.vanish.api.event.PostPlayerShowEvent;
 import com.minecraftcitiesnetwork.vanish.core.permission.Permissions;
@@ -23,7 +24,9 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -33,13 +36,16 @@ import org.bukkit.event.block.BlockReceiveGameEvent;
 import org.bukkit.event.block.EntityBlockFormEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerPickupArrowEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.vehicle.VehicleEntityCollisionEvent;
+import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 /** Spec section 7, "Protections". Every handler does nothing for a visible player. */
@@ -189,6 +195,47 @@ public final class ProtectionListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onVehicleCollision(@NotNull VehicleEntityCollisionEvent event) {
         if (event.getEntity() instanceof Player player && isVanished(player)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onFireworkInteract(@NotNull PlayerInteractEvent event) {
+        if (event.useItemInHand() == Event.Result.DENY) {
+            return;
+        }
+        Action action = event.getAction();
+        if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        ItemStack item = event.getItem();
+        if (item == null || item.getType() != Material.FIREWORK_ROCKET || !isVanished(event.getPlayer())) {
+            return;
+        }
+        event.setUseItemInHand(Event.Result.DENY);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onElytraBoost(@NotNull PlayerElytraBoostEvent event) {
+        if (isVanished(event.getPlayer())) {
+            event.setCancelled(true);
+            event.setShouldConsume(false);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onShootFirework(@NotNull EntityShootBowEvent event) {
+        if (event.getEntity() instanceof Player player && event.getProjectile() instanceof Firework && isVanished(player)) {
+            event.setCancelled(true);
+            event.setConsumeItem(false);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFireworkLaunch(@NotNull ProjectileLaunchEvent event) {
+        if (event.getEntity() instanceof Firework firework
+                && firework.getShooter() instanceof Player player
+                && isVanished(player)) {
             event.setCancelled(true);
         }
     }
